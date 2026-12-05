@@ -1,0 +1,49 @@
+== EVIDENCIA alumno=E020 hora=2026-12-05T10:52:18Z origen=04-deltas
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-05T10:45:03 scn=10652803
+== 1. Tasas ya calculadas por MMON para ESTA PDB (V$CON_SYSMETRIC, último minuto) ==
+(V$SYSMETRIC son las de la instancia: dentro de una PDB sale vacía)
+
+METRIC_NAME			VALOR METRIC_UNIT
+-------------------------- ---------- ----------------------------
+Average Active Sessions 	  .03 Active Sessions
+CPU Usage Per Sec		  2.9 CentiSeconds Per Second
+Database Time Per Sec		 3.11 CentiSeconds Per Second
+Executions Per Sec		22.29 Executes Per Second
+User Transaction Per Sec	  .03 Transactions Per Second
+== 2. Acumulados desde el arranque: sin el "desde cuándo" no significan nada ==
+
+ARRANQUE	 MINUTOS_ARRIBA
+---------------- --------------
+2026-12-05 10:45	      7
+
+STAT_NAME    SEGUNDOS
+---------- ----------
+DB time 	  5.4
+DB CPU		  3.3
+
+
+
+== 3. La carga conocida: 10 recorridos completos de PEDIDO (un millón de filas cada uno) ==
+
+
+
+== 4. El delta: lo que costó la carga ==
+
+MAGNITUD			      DELTA
+-------------------------------- ----------
+Tiempo de reloj (s)			.94
+DB time (s)				.98
+DB CPU (s)				 .8
+Lecturas lógicas                      53671
+Ejecuciones (incluye recursivas)	132
+Lecturas lógicas por recorrido         5367
+== 5. En qué ESPERA esta PDB desde el arranque (clases que no son Idle, acumulado) ==
+
+WAIT_CLASS	 SEGUNDOS    ESPERAS
+-------------- ---------- ----------
+User I/O	      2.4	3558
+Concurrency	       .8	 127
+System I/O	       .1	  33
+Other		       .1	1130
+Cluster 		0	   2
+Scheduler		0	   6
