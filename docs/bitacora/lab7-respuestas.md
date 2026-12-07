@@ -11,9 +11,18 @@ CÓMO SE RELLENA
 
 ## Parte B · C01 · Más sesiones no es más rendimiento
 1. ¿Cuántas llamadas por segundo y qué p95 tuviste con 1, 2 y 8 sesiones? ¿Qué número de sesiones recomiendas y por qué?
+Con 1 sesión, 2,3 llamadas/s y p95 de 465,6 ms.
+Con 2 sesiones, 4,7 llamadas/s y p95 de 532 ms.
+Con 8 sesiones, 4,3 llamadas/s y p95 de 2433,4 ms.
+Con 8 sesiones no se atiende más trabajo que con 2, pero la latencia se multiplica por unas 4,6. Recomiendo un pool de 2 sesiones, igual a CPU_COUNT (2). validar lo confirma: atiende el 109% del throughput de N8 y el p95 baja de 2433 a 532 ms.
 2. ¿Qué evento domina con 8 sesiones y qué significa en Oracle Free?
+Domina resmgr:cpu quantum, con 242 muestras (74,5%) frente a 83 ON CPU (25,5%).
+Significa esperar turno de CPU. En Oracle Free, el gestor de recursos limita a 2 CPU, y el AAS de 7,4 supera CPU_COUNT (2), así que hay cola en lugar de trabajo.
 3. Comprueba la ley de Little (N = X · R) con tus tres medidas.
-
+N1: 2,3 × 0,412 s ≈ 0,95 (1 sesión).
+N2: 4,7 × 0,415 s ≈ 1,95 (2 sesiones).
+N8: 4,3 × 1,740 s ≈ 7,5 (8 sesiones).
+La concurrencia calculada coincide con las sesiones. Con N8, la mayor parte de esa concurrencia es espera, no trabajo útil.
 ## Parte C · C03 · Literales y análisis completos
 1. Análisis completos y tiempo con literales, con variables de enlace y con CURSOR_SHARING = FORCE (tus cifras).
 2. ¿Por qué FORCE es un puente y no la solución? ¿Qué ve el DBA en V$SQL que lo delata (FORCE_MATCHING_SIGNATURE)?
