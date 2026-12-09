@@ -173,13 +173,13 @@ Fuentes: 20261209T194105Z_C18_diagnosticar.txt y 20261209T194120Z_C18_observar.t
 - **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab7/evidencia/incidentes/20261209T200117Z_INC-606_verificar.txt: índice VALID y VISIBLE, la V2 vuelve a usar IX_T6_PED_CP y 95 lecturas por búsqueda (frente a 5276).
 - **Prevención (qué evitaría que se repita):** vigilar DBA_INDEXES.STATUS y alertar si aparece UNUSABLE; si hay operaciones de mantenimiento sobre PEDIDO, usar UPDATE INDEXES o reconstruir los índices al terminar; registrar una línea base de la V2 (lecturas por ejecución) y comparar con ella cuando el ticket diga «va lenta y nadie ha desplegado nada».
 
-## Parte G · Incidente 2 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 2 · INC-608
+- **Síntoma (con números):** el informe de pedidos por estado (estado = 'P') leía la tabla entera tras el mantenimiento nocturno. El optimizador estimaba 250000 filas y había 20000 (12,5 veces más), con ESTADO sin histograma (NONE) y METHOD_OPT = FOR ALL COLUMNS SIZE 1.
+- **Playbook y pasos seguidos (herramientas y vistas):** PB-3 (el plan cambió) y RB-2. `incidente INC-608 verificar` (estimación frente a reales), `t6 estad PEDIDO` (histogramas en DBA_TAB_COL_STATISTICS, preferencias, historial, STALE y LOCKED en DBA_TAB_STATISTICS). Descarté la obsolescencia: STALE = NO, sin bloqueo y sin pendientes.
+- **Causa raíz:** la preferencia METHOD_OPT de PEDIDO era FOR ALL COLUMNS SIZE 1, que borra el histograma de ESTADO en cada recogida, incluida la nocturna. Sin histograma, ESTADO = 'P' se estima como 1/4 de la tabla y el optimizador prefiere el recorrido completo.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** `ALTER SESSION SET CONTAINER = FREEPDB1;` `EXEC DBMS_STATS.SET_TABLE_PREFS('T6','PEDIDO','METHOD_OPT','FOR ALL COLUMNS SIZE 1 FOR COLUMNS ESTADO SIZE 254');` `EXEC DBMS_STATS.SET_TABLE_PREFS('T6','PEDIDO','PUBLISH','FALSE');` `EXEC DBMS_STATS.GATHER_TABLE_STATS('T6','PEDIDO');` Probé las pendientes en mi sesión con optimizer_use_pending_statistics = TRUE: estimación de 20000 y plan con INDEX RANGE SCAN. Después `EXEC DBMS_STATS.PUBLISH_PENDING_STATS('T6','PEDIDO');` y `EXEC DBMS_STATS.SET_TABLE_PREFS('T6','PEDIDO','PUBLISH','TRUE');`. Corrijo la preferencia y no solo la estadística de hoy, y publico con red (RB-2) para no cambiar planes de toda la aplicación a ciegas.
+- **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab7/evidencia/incidentes/20261209T200913Z_INC-608_verificar.txt: estimación 20000 (reales 20000), histograma FREQUENCY y METHOD_OPT con ESTADO SIZE 254.
+- **Prevención (qué evitaría que se repita):** fijar METHOD_OPT con la columna sesgada a nivel de tabla, no de recogida; comparar E-Rows y A-Rows de los informes críticos tras cada mantenimiento; registrar una línea base y, si hace falta, un plan SPM como red (C18).
 
 ## Parte G · Incidente 3 · INC-6NN
 - **Síntoma (con números):**

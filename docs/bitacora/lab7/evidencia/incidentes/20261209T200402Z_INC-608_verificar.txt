@@ -1,0 +1,10 @@
+== EVIDENCIA alumno=E020 hora=2026-12-09T20:04:02Z origen=t6/INC-608_verificar
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-09T16:41:15 scn=12793316
+== INC-608 · verificar · alumno E020 · semilla 20
+
+Session altered.
+
+OK    Incidente INC-608 roto para E020 (semilla 20) el 2026-12-09 20:03 · informe por estado = P
+FALLO Estimación para estado = 'P': 250000 filas (reales 20000)
+FALLO ESTADO tiene histograma: NONE
+FALLO La próxima recogida conservará el histograma: METHOD_OPT = FOR ALL COLUMNS SIZE 1
