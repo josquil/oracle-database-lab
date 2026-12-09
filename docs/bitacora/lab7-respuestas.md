@@ -165,13 +165,13 @@ El plan nuevo (SQL_PLAN_0a27u7nan424b95a18d93, recorrido completo) entró como A
 Pendiente: la causa sigue ahí. La preferencia METHOD_OPT de PEDIDO es FOR ALL COLUMNS SIZE 1, y cada recogida nocturna borra el histograma de ESTADO. Hay que corregir la preferencia para que conserve el histograma de ESTADO (SIZE 254) y volver a recoger con el ciclo de C13 (runbook RB-2). SPM solo da tiempo.
 Fuentes: 20261209T194105Z_C18_diagnosticar.txt y 20261209T194120Z_C18_observar.txt.
 
-## Parte G · Incidente 1 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 1 · INC-606
+- **Síntoma (con números):** la búsqueda por código postal (buscar_cp_v2, SQL_ID 53mx77snb43uw) iba lenta sin ningún despliegue: 5276 lecturas por ejecución y 82,3 ms, frente a 103 lecturas y 0,8 ms que AWR guardaba en la instantánea 48 (plan 2982358210). El cursor actual tenía plan 2571571058 (TABLE ACCESS FULL, coste 1447).
+- **Playbook y pasos seguidos (herramientas y vistas):** PB-2 (una consulta va lenta). `t6 top 5 gets t6_cp` (sin cursores hasta ejecutar la V2), `caso C17 solucionar` para generar el cursor, `t6 plan 53mx77snb43uw` (plan real, bind VARCHAR2 '30038', predicado sin TO_NUMBER, historia en AWR con otro plan_hash) y `t6 indices PEDIDO`, que mostraba IX_T6_PED_CP en estado UNUSABLE y VISIBLE.
+- **Causa raíz:** el índice IX_T6_PED_CP estaba UNUSABLE. El optimizador ignora los índices inutilizables y recorre la tabla entera. No era la conversión de tipos de C07: la V2 pasa el tipo correcto.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** `ALTER SESSION SET CONTAINER = FREEPDB1;` y `ALTER INDEX t6.ix_t6_ped_cp REBUILD ONLINE;` (RB-3). Es el cambio mínimo: reconstruye solo el índice afectado, sin tocar la aplicación ni las estadísticas, y ONLINE permite DML durante la operación. Después, `dba_indexes` mostró VALID y VISIBLE.
+- **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab7/evidencia/incidentes/20261209T200117Z_INC-606_verificar.txt: índice VALID y VISIBLE, la V2 vuelve a usar IX_T6_PED_CP y 95 lecturas por búsqueda (frente a 5276).
+- **Prevención (qué evitaría que se repita):** vigilar DBA_INDEXES.STATUS y alertar si aparece UNUSABLE; si hay operaciones de mantenimiento sobre PEDIDO, usar UPDATE INDEXES o reconstruir los índices al terminar; registrar una línea base de la V2 (lecturas por ejecución) y comparar con ella cuando el ticket diga «va lenta y nadie ha desplegado nada».
 
 ## Parte G · Incidente 2 · INC-6NN
 - **Síntoma (con números):**
