@@ -67,6 +67,10 @@ Después: el informe completo con la PGA automática (AUTO_COMPLETO) tarda 2810 
 El disparador T6.C04_LEGADO (AFTER LOGON en la cuenta de informes) ejecutaba ALTER SESSION SET workarea_size_policy = MANUAL y sort_area_size = 1048576. Con eso la sesión usaba solo 1 MB para ordenar aunque la instancia tuviera memoria de sobra. Lo eliminé con DROP TRIGGER.
 Fuentes: 20261209T164153Z_C04_provocar.txt, 20261209T164157Z_C04_diagnosticar.txt, 20261209T164204Z_C04_solucionar.txt y 20261209T164210Z_C04_observar.txt.
 
+7. ¿Por qué el TOP 100 cabe en memoria y el informe completo no?
+
+El informe completo necesitaba 48,0 MB de área de trabajo y la sesión solo disponía de unos 1016 KB, por eso volcó 43 MB a TEMP (1 PASS). El TOP 100 usa SORT ORDER BY STOPKEY: solo mantiene las 100 mejores filas, así que necesita KB y no MB (MB_OPTIMO 0,0 y ordenación OPTIMAL). Es mejor reducir antes de ordenar que dar más memoria.
+Fuentes: 20261209T164157Z_C04_diagnosticar.txt y 20261209T164210Z_C04_observar.txt.
 
 ## Parte D · C07 · EXPLAIN PLAN frente al plan real
 1. Copia el predicado que delata el problema en el plan real y explica de dónde sale.
