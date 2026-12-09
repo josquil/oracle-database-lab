@@ -4,3 +4,5 @@ backups/
 
 # Metadatos auxiliares de descargas de Windows
 *:Zone.Identifier
+scripts/t6/salidas/
+*.ora

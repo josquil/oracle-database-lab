@@ -1,0 +1,12 @@
+== EVIDENCIA alumno=E020 hora=2026-12-07T12:10:06Z origen=t6/C01_provocar
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-07T11:57:15 scn=11755096
+
+==================== Referencia: 1 sesión de la aplicación (lo normal de un martes) ====================
+   carga C01_N1: 1 sesiones de la aplicación durante 20 s ...
+   carga C01_N1 terminada
+
+==================== Hora punta: el pool de la web abre 8 sesiones a la vez («para aguantar más») ====================
+   carga C01_N8: 8 sesiones de la aplicación durante 40 s ...
+   carga C01_N8 terminada
+
+-- Hecho. La web dice que «va lenta». Siguiente fase: caso C01 entender

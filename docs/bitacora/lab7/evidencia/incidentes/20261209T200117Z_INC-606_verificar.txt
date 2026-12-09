@@ -1,0 +1,7 @@
+== EVIDENCIA alumno=E020 hora=2026-12-09T20:01:17Z origen=t6/INC-606_verificar
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-09T16:41:15 scn=12791905
+== INC-606 · verificar · alumno E020 · semilla 20
+OK    Incidente INC-606 roto para E020 (semilla 20) el 2026-12-09 19:49 · modo de rotura UNUSABLE
+OK    IX_T6_PED_CP: VALID y VISIBLE
+OK    La V2 de la aplicación vuelve a usar IX_T6_PED_CP
+OK    Lecturas por búsqueda: 95
