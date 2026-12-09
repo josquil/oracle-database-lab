@@ -1,0 +1,10 @@
+== EVIDENCIA alumno=E020 hora=2026-12-09T20:11:20Z origen=t6/base
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-09T16:41:15 scn=12794441
+BEGIN
+*
+ERROR at line 1:
+ORA-12899: value too large for column "T6"."LINEA_BASE"."CASO" (actual: 6, maximum: 4)
+ORA-06512: at line 3
+Help: https://docs.oracle.com/error-help/db/ora-12899/
+
+== Líneas base registradas (T6.LINEA_BASE) ==

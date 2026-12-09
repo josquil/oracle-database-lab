@@ -181,14 +181,19 @@ Fuentes: 20261209T194105Z_C18_diagnosticar.txt y 20261209T194120Z_C18_observar.t
 - **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab7/evidencia/incidentes/20261209T200913Z_INC-608_verificar.txt: estimación 20000 (reales 20000), histograma FREQUENCY y METHOD_OPT con ESTADO SIZE 254.
 - **Prevención (qué evitaría que se repita):** fijar METHOD_OPT con la columna sesgada a nivel de tabla, no de recogida; comparar E-Rows y A-Rows de los informes críticos tras cada mantenimiento; registrar una línea base y, si hace falta, un plan SPM como red (C18).
 
-## Parte G · Incidente 3 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 3 · INC-610
+- **Síntoma (con números):** varias pantallas de la web iban lentas a la vez. La búsqueda por código postal (V2, SQL_ID 53mx77snb43uw) pasó del plan 2982358210 (INDEX RANGE SCAN, 103 lecturas y 0,8 ms en AWR, instantánea 48) al plan 2571571058 (TABLE ACCESS FULL, coste 1447): 5888 lecturas por ejecución y 83,9 ms en la línea base ANTES.
+- **Playbook y pasos seguidos (herramientas y vistas):** PB-3 (el plan cambió) y RB-1. `t6 base registrar ANTES 53mx77snb43uw I610`, V$SYSTEM_PARAMETER (columnas ISDEFAULT e ISMODIFIED) filtrando los parámetros `optimizer%`, `t6 plan 53mx77snb43uw` (plan real, predicado sin conversiones, bind VARCHAR2 y la historia del plan en AWR). El índice IX_T6_PED_CP estaba VALID, así que la causa era común y no el índice.
+- **Causa raíz:** el parámetro optimizer_index_cost_adj valía 6000 en FREEPDB1 (por defecto, 100). Multiplica por 60 el coste de cualquier acceso por índice, y el optimizador elige recorridos completos aunque el índice exista. V$SYSTEM_PARAMETER lo marcaba con ISMODIFIED = MODIFIED; la columna ISDEFAULT no lo reflejaba.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** `ALTER SESSION SET CONTAINER = FREEPDB1;` `ALTER SYSTEM RESET optimizer_index_cost_adj;` (quita el valor del SPFILE de la PDB) y `ALTER SYSTEM SET optimizer_index_cost_adj = 100 SCOPE=MEMORY;` (devuelve el valor por defecto a la instancia en ejecución). El cambio es a nivel de la PDB, no de mi sesión: el RESET solo quitó la entrada del SPFILE y hizo falta aplicar el valor también en memoria. Un solo cambio, y revierte la causa común en lugar de forzar hints o índices.
+- **Verificación (archivo de evidencia con todo OK):** docs/bitacora/lab7/evidencia/incidentes/20261209T201708Z_INC-610_verificar.txt: valor 100 en FREEPDB1, sin valor en SPFILE y la V2 vuelve a usar IX_T6_PED_CP. Línea base DESPUES: plan 2982358210 con <lecturas por ejecución del hijo nuevo> frente a 5888.
+- **Prevención (qué evitaría que se repita):** revisar V$SYSTEM_PARAMETER (ISMODIFIED) tras cualquier «afinado» y registrar los parámetros del optimizador como configuración con un propietario; control de cambios para los parámetros de la PDB; guardar una línea base de las consultas críticas (t6 base) y, si hace falta, un plan SPM como red; alertar si el plan_hash de una consulta crítica cambia.
 
 ## Parte H · Reflexión
 1. De todo el laboratorio, ¿qué cambio dio más mejora por menos riesgo? Justifícalo con tus números.
+
+El cambio de tipo en la aplicación (C07, y su repetición en C17): la V2 llama a la búsqueda con TO_CHAR(:cp), de modo que el predicado compara texto con texto y vuelve a usar el índice. Bajó las lecturas de 5227 a 95 por búsqueda (55 veces) y el p95 de 234,4 ms a 4,1 ms (57 veces); en C17, el p95 pasó de 520,4 a 1,11 ms y la capacidad de 1547 a 31335 búsquedas con la misma carga. Es un cambio de una línea en la aplicación, sin índices nuevos, sin tocar estadísticas y sin riesgo para el resto de la base. Frente a él, el índice de C14 mejoró 44,6 veces las lecturas (5266 a 118) pero cuesta un 15,5 % más de redo en cada escritura, y CURSOR_SHARING = FORCE (C03) es un puente más lento que las variables de enlace (1230 frente a 760 ms).
+Fuentes: 20261209T191355Z_C07_validar.txt, 20261209T193816Z_C17_validar.txt y 20261209T193007Z_C14_observar.txt.
+
 2. Un caso no evaluable (sin ★) que hayas hecho y qué aprendiste de él (opcional, cuenta para la certificación).
+No he hecho ningún caso no evaluable.
