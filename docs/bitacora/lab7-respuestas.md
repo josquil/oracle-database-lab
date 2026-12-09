@@ -99,15 +99,42 @@ Fuentes: 20261209T191512Z_C08_entender.txt y 20261209T191524Z_C08_observar.txt.
 
 ## Parte E · C12 · Estadísticas obsoletas
 1. Filas según las estadísticas y reales; método de unión y lecturas antes y después.
+
+Las estadísticas decían 100 filas en CARRITO y había 200100 (2001 veces más), con STALE = YES y 200000 inserciones sin recoger. Antes, el plan usaba NESTED LOOPS (E-Rows 100, A-Rows 200K) con 211376 lecturas lógicas y 592 ms. Después de GATHER_TABLE_STATS usa HASH JOIN (E-Rows 200K) con 5923 lecturas, 35,7 veces menos. El tiempo apenas cambia (unos 600 ms); la mejora está en las lecturas.
+Fuentes: 20261209T192614Z_C12_entender.txt, 20261209T192618Z_C12_diagnosticar.txt, 20261209T192622Z_C12_solucionar.txt y 20261209T192627Z_C12_validar.txt.
+
 2. ¿Por qué la tarea automática no lo habría arreglado a tiempo? ¿Quién debe recoger y cuándo?
+
+La tarea "auto optimizer stats collection" está ENABLED, pero solo corre en la ventana de mantenimiento: la siguiente (WEDNESDAY_WINDOW) empieza a las 22:00 y dura 4 h. El informe de primera hora se ejecutaría con estadísticas viejas durante todo el día. STALE_PERCENT es 10 y aquí hubo un 2000 % de cambios.
+Debe recoger el proceso que carga, justo al terminar la carga, con GATHER_TABLE_STATS dentro del propio job (runbook RB-2).
+Fuente: 20261209T192630Z_C12_observar.txt.
 
 ## Parte E · C13 · El ciclo de estadísticas con red
 1. Describe el ciclo que seguiste (pendientes, probar, publicar, restaurar, bloquear) con la vista que comprueba cada paso.
+
+Pendientes: SET_TABLE_PREFS('PUBLISH','FALSE') y GATHER_TABLE_STATS con histograma en ESTADO; se comprueba en DBA_TAB_PENDING_STATS (1000000 filas, 19:27:53) frente a DBA_TAB_STATISTICS (publicadas, 19:27:30).
+Probar: optimizer_use_pending_statistics = TRUE en mi sesión y EXPLAIN PLAN; la estimación pasó de 250000 a 185277 (reales 185277), leída en PLAN_TABLE.
+Publicar: PUBLISH_PENDING_STATS y PUBLISH vuelve a TRUE; DBA_TAB_STATISTICS muestra STALE = NO.
+Restaurar: RESTORE_TABLE_STATS a hace 60 s; DBA_TAB_STATS_HISTORY (retención 31 días) y DBA_TAB_COL_STATISTICS (HISTOGRAM = NONE tras restaurar).
+Bloquear: LOCK_TABLE_STATS; DBA_TAB_STATISTICS.STATTYPE_LOCKED = ALL.
+Fuentes: 20261209T192750Z_C13_diagnosticar.txt, 20261209T192805Z_C13_solucionar.txt, 20261209T192808Z_C13_validar.txt y 20261209T192824Z_C13_observar.txt.
+
 2. ¿Qué error obtuviste al recoger sobre estadísticas bloqueadas y cómo se recoge si de verdad hace falta?
+
+ORA-20005: object statistics are locked (stattype = ALL). Es el comportamiento esperado: protege la tabla de la tarea automática. Si de verdad hace falta recoger, se hace como decisión consciente con GATHER_TABLE_STATS(..., force => TRUE), o se desbloquea con UNLOCK_TABLE_STATS (lo hice al final del caso).
+Fuente: 20261209T192824Z_C13_observar.txt.
 
 ## Parte E · C14 · El índice invisible
 1. Lecturas por apertura del panel antes y después. ¿Cómo probaste el índice sin que lo viera nadie más?
+
+Antes: 5266 lecturas lógicas y 67,8 ms por apertura (TABLE ACCESS FULL, para mostrar 2056 de 1000000 pedidos). Después: 118 lecturas y 2,05 ms, 44,6 veces menos lecturas y 33 veces menos tiempo.
+Creé IX_T6_C14_PEND (estado, canal, fecha_pedido) con INVISIBLE ONLINE. EXPLAIN PLAN seguía mostrando el full scan. En mi sesión activé optimizer_use_invisible_indexes = TRUE y la consulta real usó INDEX RANGE SCAN con 116 lecturas. Después lo hice VISIBLE.
+Fuentes: 20261209T192938Z_C14_provocar.txt, 20261209T192956Z_C14_solucionar.txt y 20261209T192959Z_C14_validar.txt.
+
 2. Redo con el índice INVISIBLE y VISIBLE: ¿qué demuestra?
+
+Cambiar el canal de 20000 pedidos generó 9008 KB de redo sin mantener el índice, 10403 KB con el índice INVISIBLE y 10402 KB con VISIBLE: 1395 KB más (+15,5 %) en ambos casos. Demuestra que invisible no significa gratis: el optimizador no lo usa, pero cada DML lo mantiene. Por eso un índice que se quiere borrar no se deja invisible indefinidamente.
+Fuente: 20261209T193007Z_C14_observar.txt.
 
 ## Parte F · C17 · INC-604 con AWR, ASH y ADDM
 1. SLI y SLO; p95 antes y después; instantáneas AWR que usaste.
