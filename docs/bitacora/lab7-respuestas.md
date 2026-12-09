@@ -138,11 +138,32 @@ Fuente: 20261209T193007Z_C14_observar.txt.
 
 ## Parte F · C17 · INC-604 con AWR, ASH y ADDM
 1. SLI y SLO; p95 antes y después; instantáneas AWR que usaste.
+
+SLI: p95 de la búsqueda por código postal. SLO: p95 < 20 ms.
+Antes (V1): p95 de 520,4 ms (p50 159,4 ms) y 1547 llamadas en 120 s, es decir, INCUMPLE. Después (V2, misma carga): p95 de 1,11 ms y 31335 búsquedas (20,3 veces más). Lecturas por ejecución: 103 frente a 5290.
+Instantáneas AWR de la V1: 45 (19:33:46) a 46 (19:35:51). La línea base ANTES se registró a las 19:35:53 (SQL_ID 0dbx7196jdajy, plan 2571571058).
+Fuentes: 20261209T193553Z_C17_provocar.txt, 20261209T193555Z_C17_entender.txt y 20261209T193816Z_C17_validar.txt.
+
 2. ¿Qué dijeron ASH, AWR y ADDM, y qué no podían decirte? ¿Cuál fue el ÚNICO cambio?
+
+ASH: la web (acción C17_V1) pasó sus muestras sobre 0dbx7196jdajy en ON CPU (258) y resmgr:cpu quantum (66). AWR (intervalo 45 a 46): ese SQL tuvo 1526 ejecuciones, 330,1 s y 5290 lecturas por ejecución. ADDM: 366 s de DB time, AAS 2,84; el hallazgo 1 (Top SQL, 83,87 %) recomienda SQL Tuning Advisor y el hallazgo 2 es la limitación de CPU del Resource Manager (26,25 %).
+Ninguno de los tres decía por qué es lento. Eso lo dio el plan real: filter(TO_NUMBER("CODIGO_POSTAL")=:B1), porque la V1 pasa un NUMBER contra una columna VARCHAR2 y el índice IX_T6_PED_CP no se puede usar.
+Único cambio: la web pasa a llamar a APP.BUSCAR_CP_V2 con TO_CHAR(:cp) (parámetro VARCHAR2). No se creó ningún índice ni se tocó el optimizador.
+Fuentes: 20261209T193603Z_C17_diagnosticar.txt, 20261209T193607Z_C17_solucionar.txt y 20261209T193819Z_C17_observar.txt.
 
 ## Parte F · C18 · SQL Plan Management
 1. PLAN_HASH_VALUE y lecturas del lunes, del martes y con la línea base.
+
+Lunes: plan 1767728868 (INDEX RANGE SCAN por IX_T6_PED_ESTADO), 194 lecturas por ejecución y 14 ms.
+Martes: plan 2571571058 (TABLE ACCESS FULL), 5227 lecturas y 54,3 ms, 27 veces más lecturas con el mismo SQL_ID 8hn59jfgw00y7.
+Con la línea base SQL_PLAN_0a27u7nan424ba00b9863: plan 1767728868 otra vez, 189 lecturas y 29,8 ms, con las estadísticas del martes intactas (ESTADO sigue con HISTOGRAM = NONE).
+Fuentes: 20261209T194059Z_C18_provocar.txt, 20261209T194102Z_C18_entender.txt, 20261209T194112Z_C18_solucionar.txt y 20261209T194115Z_C18_validar.txt.
+
 2. ¿Qué hizo la evolución con el plan nuevo y por qué? ¿Qué queda pendiente para que no vuelva a pasar?
+
+El plan nuevo (SQL_PLAN_0a27u7nan424b95a18d93, recorrido completo) entró como AUTO-CAPTURE y no aceptado. La evolución (SPM EVOLVE, TASK_158) lo ejecutó y lo comparó con la línea base: no pasó el criterio de beneficio porque su rendimiento verificado era 0,13281 veces peor que el de la línea base, así que sigue ACC = NO.
+Pendiente: la causa sigue ahí. La preferencia METHOD_OPT de PEDIDO es FOR ALL COLUMNS SIZE 1, y cada recogida nocturna borra el histograma de ESTADO. Hay que corregir la preferencia para que conserve el histograma de ESTADO (SIZE 254) y volver a recoger con el ciclo de C13 (runbook RB-2). SPM solo da tiempo.
+Fuentes: 20261209T194105Z_C18_diagnosticar.txt y 20261209T194120Z_C18_observar.txt.
 
 ## Parte G · Incidente 1 · INC-6NN
 - **Síntoma (con números):**
