@@ -8,28 +8,65 @@ CÓMO SE RELLENA
 - 3 a 6 líneas por pregunta. No pegues salidas enteras: el archivo de evidencia ya las tiene.
 - No borres los títulos: scripts/lab7/09-verificacion-final.sh comprueba que están todos.
 -->
-
 ## Parte B · C01 · Más sesiones no es más rendimiento
+
 1. ¿Cuántas llamadas por segundo y qué p95 tuviste con 1, 2 y 8 sesiones? ¿Qué número de sesiones recomiendas y por qué?
-Con 1 sesión, 2,3 llamadas/s y p95 de 465,6 ms.
-Con 2 sesiones, 4,7 llamadas/s y p95 de 532 ms.
-Con 8 sesiones, 4,3 llamadas/s y p95 de 2433,4 ms.
-Con 8 sesiones no se atiende más trabajo que con 2, pero la latencia se multiplica por unas 4,6. Recomiendo un pool de 2 sesiones, igual a CPU_COUNT (2). validar lo confirma: atiende el 109% del throughput de N8 y el p95 baja de 2433 a 532 ms.
+
+Con 1 sesión: 2,3 llamadas/s y p95 de 465,6 ms.
+Con 2 sesiones: 4,7 llamadas/s y p95 de 532 ms.
+Con 8 sesiones: 4,3 llamadas/s y p95 de 2433,4 ms.
+
+Con 8 sesiones no se atiende más trabajo que con 2, pero la latencia p95 se multiplica por 4,6. Recomiendo un pool de 2 sesiones, igual a CPU_COUNT: atiende el 109 % del throughput de la tanda de 8 y el p95 baja de 2433 ms a 532 ms.
+Fuentes: 20261207T121009Z_C01_entender.txt, 20261207T121013Z_C01_diagnosticar.txt, 20261207T121102Z_C01_validar.txt y 20261207T121104Z_C01_observar.txt.
+
 2. ¿Qué evento domina con 8 sesiones y qué significa en Oracle Free?
-Domina resmgr:cpu quantum, con 242 muestras (74,5%) frente a 83 ON CPU (25,5%).
-Significa esperar turno de CPU. En Oracle Free, el gestor de recursos limita a 2 CPU, y el AAS de 7,4 supera CPU_COUNT (2), así que hay cola en lugar de trabajo.
+
+Domina resmgr:cpu quantum, con 242 muestras (74,5 %) frente a 83 en ON CPU (25,5 %). En Oracle Free, el gestor de recursos limita la instancia a 2 CPU. El AAS de 7,4 supera CPU_COUNT (2), así que las sesiones hacen cola esperando turno de CPU en lugar de trabajar.
+Fuente: 20261207T121013Z_C01_diagnosticar.txt.
+
 3. Comprueba la ley de Little (N = X · R) con tus tres medidas.
-N1: 2,3 × 0,412 s ≈ 0,95 (1 sesión).
-N2: 4,7 × 0,415 s ≈ 1,95 (2 sesiones).
-N8: 4,3 × 1,740 s ≈ 7,5 (8 sesiones).
-La concurrencia calculada coincide con las sesiones. Con N8, la mayor parte de esa concurrencia es espera, no trabajo útil.
+
+Con 1 sesión: 2,3 x 0,412 s = 0,95, que equivale a 1 sesión.
+Con 2 sesiones: 4,7 x 0,415 s = 1,95, que equivale a 2 sesiones.
+Con 8 sesiones: 4,3 x 1,740 s = 7,5, que equivale a 8 sesiones.
+La concurrencia calculada coincide con las sesiones. Con 8 sesiones, la mayor parte de esa concurrencia es espera, no trabajo útil.
+Fuente: 20261207T121104Z_C01_observar.txt.
+
 ## Parte C · C03 · Literales y análisis completos
+
 1. Análisis completos y tiempo con literales, con variables de enlace y con CURSOR_SHARING = FORCE (tus cifras).
+
+Literales: 5033 hard parses y 22790 ms.
+Variables de enlace: 31 hard parses y 760 ms.
+FORCE: 28 hard parses y 1230 ms.
+
+Mejora de BIND frente a LITERAL: 22790 / 760 = 30,0 veces menos tiempo (-96,7 %).
+Mejora de FORCE frente a LITERAL: 22790 / 1230 = 18,5 veces (-94,6 %).
+FORCE frente a BIND: 1230 / 760 = FORCE tarda 1,6 veces más.
+Reducción de hard parses: 5033 / 31 = 162 veces menos con BIND.
+Hard parses por llamada (literales): 5033 / 5000 = 1,01; casi todas las llamadas analizan.
+ms por ficha: 4,558 / 0,246 / 0,152 (LITERAL / FORCE / BIND).
+CPU sobre el total (literales): 22740 / 22790 = 99,8 %.
+Memoria de cursores: 134834 KB / 1024 = 131,7 MB para 5000 cursores de un solo uso.
+Parse en el modelo de tiempo: 25,05 s / 496,53 s = 5,0 % del DB time acumulado de la PDB.
+El 81 % de PCT_TIEMPO_ANALIZANDO (18460 de 22790 ms) mide la sesión de la carga, no la PDB entera.
+Fuentes: 20261207T151839Z_C03_entender.txt, 20261207T151841Z_C03_diagnosticar.txt, 20261207T151847Z_C03_solucionar.txt y 20261207T151855Z_C03_observar.txt.
+
 2. ¿Por qué FORCE es un puente y no la solución? ¿Qué ve el DBA en V$SQL que lo delata (FORCE_MATCHING_SIGNATURE)?
 
-## Parte C · C04 · El informe que se desborda a TEMP
-1. Bloques de TEMP, tipo de pasada y tiempo del informe antes y después. ¿Qué hacía el disparador de logon?
-2. ¿Por qué el TOP 100 cabe en memoria y el informe completo no?
+FORCE sustituye los literales por variables del sistema (:SYS_B_N) en tiempo de análisis, y alivia sin tocar la aplicación. Por eso es una medida de la base de datos, no una cura de la aplicación. Además, cambia también los literales que dan selectividad al optimizador, oculta el defecto y es 1,6 veces más lento que BIND (1230 frente a 760 ms).
+En V$SQL, el DBA ve una única FORCE_MATCHING_SIGNATURE (14573098645096361820) compartida por 5000 SQL_ID distintos, cada uno con una sola ejecución. Eso indica que la aplicación no usa variables de enlace.
+Fuente: 20261207T151841Z_C03_diagnosticar.txt.
+
+## Parte C · C04 · El informe mensual se desborda a TEMP
+
+6. Bloques de TEMP, tipo de pasada y tiempo del informe antes y después. ¿Qué hacía el disparador de logon?
+
+Antes (informe heredado, política MANUAL): 8470 ms, 5456 bloques escritos y 5456 leídos en TEMP (42,6 MB), con ordenación de tipo 1 PASS.
+Después: el informe completo con la PGA automática (AUTO_COMPLETO) tarda 2810 ms y no usa TEMP (0 bloques). El TOP 100 tarda 250 ms, 0 bloques de TEMP y ordenación OPTIMAL. Mejora total: 8470 / 250 = 33,9 veces menos tiempo.
+El disparador T6.C04_LEGADO (AFTER LOGON en la cuenta de informes) ejecutaba ALTER SESSION SET workarea_size_policy = MANUAL y sort_area_size = 1048576. Con eso la sesión usaba solo 1 MB para ordenar aunque la instancia tuviera memoria de sobra. Lo eliminé con DROP TRIGGER.
+Fuentes: 20261209T164153Z_C04_provocar.txt, 20261209T164157Z_C04_diagnosticar.txt, 20261209T164204Z_C04_solucionar.txt y 20261209T164210Z_C04_observar.txt.
+
 
 ## Parte D · C07 · EXPLAIN PLAN frente al plan real
 1. Copia el predicado que delata el problema en el plan real y explica de dónde sale.
