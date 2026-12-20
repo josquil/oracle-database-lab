@@ -6,3 +6,4 @@ backups/
 *:Zone.Identifier
 scripts/t6/salidas/
 *.ora
+scripts/t8/salidas/

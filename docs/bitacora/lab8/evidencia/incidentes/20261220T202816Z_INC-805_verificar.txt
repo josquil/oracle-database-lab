@@ -1,0 +1,6 @@
+== EVIDENCIA alumno=E020 hora=2026-12-20T20:28:16Z origen=t8/INC-805_verificar
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-20T19:29:07 scn=15937923
+== INC-805 · verificar · alumno E020 · semilla 20
+OK    Incidente INC-805 roto para E020 (semilla 20) el 2026-12-20 20:15 · undo de 10 MB fijo
+OK    la carga masiva cabe en el undo
+OK    el undo de la PDB puede crecer (AUTOEXTENSIBLE) (1)
