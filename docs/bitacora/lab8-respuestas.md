@@ -110,22 +110,37 @@ Evidencia: 20261220T192850Z_C12_diagnosticar.txt, 20261220T192925Z_C12_soluciona
  La carga de 20 000 filas en la tabla temporal generó 124 776 bytes de redo con FALSE y 280 bytes con TRUE, porque con TRUE el undo de las tablas temporales va al tablespace temporal. Al cambiar UNDO_TABLESPACE a UNDO_L8B, los segmentos del undo antiguo (UNDOTBS1) pasaron a OFFLINE y los del nuevo (UNDO_L8B) a ONLINE, 10 de cada. La guía añade que el viejo queda PENDING OFFLINE hasta que terminan sus transacciones, y que solo hay un undo activo por PDB. En mi salida no había transacciones abiertas en UNDOTBS1, y por eso salió directamente OFFLINE.
 Evidencia: 20261220T193409Z_C15_diagnosticar.txt, 20261220T193423Z_C15_solucionar.txt y 20261220T193457Z_C15_validar.txt, en docs/bitacora/lab8/evidencia/casos/.
 
-## Parte D · Incidente 1 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+## Parte D · Incidente 1 · INC-802
+- **Síntoma (con números):** El lote nocturno U8.TRANSFERIR_LOTE falló con ORA-00060 en las cuentas 2040 y 2041. El alert log registra el error a las 19:45:08 (al romper) y a las 19:46:05 (en la primera verificación). Además, el saldo de la cuenta 2040 quedó en 1020 en lugar de 1010.
+- **Pasos del PB-8 seguidos (herramientas y vistas):** Apartado B (ciclo de esperas). Con `t8 alert 30 ORA-00060` obtuve la hora del error y la traza FREE_ora_16840.trc. Con `t8 interbloqueo` vi el grafo: la sesión 57 y la sesión 60 tenían cada una una TX y esperaban la de la otra. Con `DBA_SOURCE` leí el código del procedimiento.
+- **Causa raíz:** El procedimiento actualiza primero la cuenta de origen y, tras una espera de 2 segundos, la de destino. Con dos transferencias cruzadas (2040→2041 y 2041→2040), cada ejecución bloquea su origen y espera el de la otra, y se forma un interbloqueo.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** Reescribí el procedimiento para que bloquee siempre las dos filas en el mismo orden (primero el id menor y luego el mayor) antes de actualizar. Así el ciclo no puede formarse, y no uso reintentos.
 
-## Parte D · Incidente 2 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+```sql
+CREATE OR REPLACE PROCEDURE u8.transferir_lote (p_origen NUMBER, p_destino NUMBER, p_importe NUMBER) AS
+  v_saldo NUMBER;
+BEGIN
+  SELECT saldo INTO v_saldo FROM u8.cuenta WHERE id_cuenta = LEAST(p_origen, p_destino) FOR UPDATE;
+  SELECT saldo INTO v_saldo FROM u8.cuenta WHERE id_cuenta = GREATEST(p_origen, p_destino) FOR UPDATE;
+  UPDATE u8.cuenta SET saldo = saldo - p_importe WHERE id_cuenta = p_origen;
+  DBMS_SESSION.SLEEP(2);
+  UPDATE u8.cuenta SET saldo = saldo + p_importe WHERE id_cuenta = p_destino;
+  COMMIT;
+END;
+/
+```
+- **Verificación (archivo de evidencia con todo OK):** `docs/bitacora/lab8/evidencia/incidentes/<FECHA>_INC-802_verificar.txt`.  Las cuatro comprobaciones salen en OK: ORA-00060 = 0, otros errores = 0 y saldo de la cuenta 2040 = 1010.
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:** Norma de código: todo proceso que modifique varias filas debe bloquearlas siempre en un orden determinista, por ejemplo por id ascendente. El precio es una consulta extra con bloqueo en cada transferencia y que las transferencias que tocan las mismas cuentas se ejecuten una detrás de otra, algo más lentas pero sin errores.
+
+## Parte D · Incidente 2 · INC-805
+- **Síntoma (con números):** La carga masiva falló con ORA-30036 y se deshizo entera. En V$UNDOSTAT, el tramo 20:09–20:19 registró ORA_30036 = 1 con 1015 bloques de undo. UNDO_L8 tenía 10 MB fijos, AUT = NO, y 8,4 MB estaban UNEXPIRED. El primer `verificar` dio 2 FALLO.
+- **Pasos del PB-8 seguidos (herramientas y vistas):** `t8 undo` (tablespace activo, tamaño, AUT y V$UNDOSTAT), `t8 alert 30 ORA-30036` y `t8 transacciones`. Estas dos últimas salieron vacías porque la transacción ya se había revertido.
+- **Causa raíz:** El undo activo tenía un tamaño fijo de 10 MB y la carga necesita unos 44 MB (medido en C06: 5651 bloques para 200 000 filas).
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** `ALTER DATABASE DATAFILE '/opt/oracle/product/26ai/dbhomeFree/dbs/undo_l8_01.dbf' RESIZE 200M;` y después `ALTER DATABASE DATAFILE '/opt/oracle/product/26ai/dbhomeFree/dbs/undo_l8_01.dbf' AUTOEXTEND ON NEXT 10M MAXSIZE 2G;`. UNDO_L8 quedó en 200 MB, AUT = YES y máximo 2048 MB. Amplié el undo en lugar de partir la carga, porque varios COMMIT harían que una parte quedara confirmada si la carga falla a medias, y se perdería la atomicidad.
+- **Verificación (archivo de evidencia con todo OK):** `docs/bitacora/lab8/evidencia/incidentes/20261220T202816Z_INC-805_verificar.txt`, con las tres comprobaciones en OK.
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:** Mantener el undo autoextensible y vigilar con `t8 undo` el espacio UNEXPIRED y los errores por falta de espacio (NOSPACEERRCNT). El precio es reservar hasta 2 GB de disco para el undo.
 
 ## Parte E · Reflexión
 1. De los once casos ★, ¿cuál se parece más a algo que hayas visto en una aplicación real o en tus prácticas? ¿Qué harías distinto ahora?
+El C01, estaba intentando actualizar un producto en una aplicación online, pero me daba error, y resulta que otra persona lo estaba modificando pero no lo guardó, y la plataforma lo bloqueó. Actualmente, comprobaría que el bloqueador está abandonado y no trabajando, cortaría la sesión (que deshace el cambio, avisando a la otra persona)y añadiendo protección contra bloqueadores inactivos.
 2. Un caso sin ★ (C07, C08, C10 o C11) que hayas hecho y qué aprendiste de él (opcional, cuenta para la certificación).

@@ -1,0 +1,7 @@
+== EVIDENCIA alumno=E020 hora=2026-12-20T19:53:44Z origen=t8/INC-802_verificar
+== EVIDENCIA contenedor=b128daa5f47e dbid=1509902213 arranque=2026-12-20T19:29:07 scn=15933110
+== INC-802 · verificar · alumno E020 · semilla 20
+OK    Incidente INC-802 roto para E020 (semilla 20) el 2026-12-20 19:45 · cuentas 2040 y 2041
+OK    ORA-00060 al repetir las dos transferencias cruzadas (0)
+OK    otros errores en el lote (0)
+OK    saldo de la cuenta 2040 (1000 - 10 + 20) (1010)
